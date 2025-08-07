@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Career Lens - ML/AI Engineer Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+        }
+        .stat-box {
+            background: #007bff;
+            color: white;
+            padding: 20px;
+            border-radius: 5px;
+            text-align: center;
+            min-width: 150px;
+        }
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 Career Lens</h1>
+            <h2>ML/DL/AI Engineer 직군 분석</h2>
+        </div>
+        
+        <div class="stats">
+            <div class="stat-box">
+                <h3 id="total-jobs">-</h3>
+                <p>총 공고 수</p>
+            </div>
+            <div class="stat-box">
+                <h3 id="total-companies">-</h3>
+                <p>분석 회사 수</p>
+            </div>
+            <div class="stat-box">
+                <h3 id="top-keyword">-</h3>
+                <p>최고 키워드</p>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="keywordChart"></canvas>
+        </div>
+
+        <div style="text-align: center; margin-top: 20px;">
+            <button onclick="loadData()" style="padding: 10px 20px; font-size: 16px; margin-right: 10px;">📊 데이터 새로고침</button>
+            <button onclick="scrapeData()" style="padding: 10px 20px; font-size: 16px; background-color: #28a745; color: white; border: none; border-radius: 4px;">🔄 스크래핑 실행</button>
+        </div>
+    </div>
+
+    <script>
+        let chart;
+
+        async function loadData() {
+            try {
+                const response = await fetch('/api/keyword-stats');
+                const data = await response.json();
+                
+                // 통계 업데이트
+                document.getElementById('total-jobs').textContent = data.total_jobs;
+                document.getElementById('total-companies').textContent = data.companies.length;
+                
+                const keywords = Object.keys(data.keywords);
+                if (keywords.length > 0) {
+                    document.getElementById('top-keyword').textContent = keywords[0];
+                }
+
+                // 차트 업데이트
+                updateChart(data.keywords);
+            } catch (error) {
+                console.error('데이터 로드 실패:', error);
+                alert('데이터를 불러오는데 실패했습니다.');
+            }
+        }
+
+        function updateChart(keywords) {
+            const ctx = document.getElementById('keywordChart').getContext('2d');
+            
+            if (chart) {
+                chart.destroy();
+            }
+
+            const labels = Object.keys(keywords);
+            const values = Object.values(keywords);
+
+            chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '키워드 등장 빈도',
+                        data: values,
+                        backgroundColor: [
+                            '#ff6384', '#36a2eb', '#cc65fe', '#ffce56',
+                            '#4bc0c0', '#9966ff', '#ff9f40', '#ff6384',
+                            '#c9cbcf', '#4bc0c0'
+                        ],
+                        borderColor: '#333',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'ML/AI 기술 스택 키워드 분석'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+        }
+
+        async function scrapeData() {
+            try {
+                // 버튼 비활성화
+                const btn = event.target;
+                btn.disabled = true;
+                btn.textContent = '🔄 스크래핑 중...';
+                
+                const response = await fetch('/scrape');
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert(`✅ ${result.message}`);
+                    // 스크래핑 완료 후 데이터 자동 새로고침
+                    await loadData();
+                } else {
+                    alert(`❌ 스크래핑 실패: ${result.error || '알 수 없는 오류'}`);
+                }
+            } catch (error) {
+                console.error('스크래핑 오류:', error);
+                alert('❌ 스크래핑 중 오류가 발생했습니다.');
+            } finally {
+                // 버튼 재활성화
+                const btn = event.target;
+                btn.disabled = false;
+                btn.textContent = '🔄 스크래핑 실행';
+            }
+        }
+
+        // 페이지 로드시 자동으로 데이터 로드
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+</html>
